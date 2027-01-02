@@ -1,9 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import {
-  keepPreviousData,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ChevronDown,
   ChevronUp,
@@ -117,7 +113,6 @@ export default function App() {
     refetchInterval: 10 * 60_000,
     refetchIntervalInBackground: true,
     refetchOnWindowFocus: "always",
-    placeholderData: keepPreviousData,
   });
   const rain = useQuery({
     queryKey: ["rain-next-hour", rainLatitude, rainLongitude],
@@ -179,8 +174,7 @@ export default function App() {
   const forecastPoints = (forecast.data?.points ?? [])
     .filter((point) => new Date(point.step).getTime() >= currentHour.getTime())
     .slice(0, 4);
-  // keepPreviousData smooths the hourly table, but a newly selected location
-  // must never inherit the previous location's headline temperature.
+  // A newly selected location must never inherit another location's values.
   const temperaturePoint =
     !forecast.isPlaceholderData && !forecast.isError
       ? forecastPoints[0]
@@ -188,6 +182,10 @@ export default function App() {
   const temperature = temperaturePoint?.temperatureC;
   const hasTemperature =
     typeof temperature === "number" && Number.isFinite(temperature);
+
+  useEffect(() => {
+    document.documentElement.lang = state.locale;
+  }, [state.locale]);
 
   useEffect(
     () =>

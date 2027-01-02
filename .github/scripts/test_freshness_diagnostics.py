@@ -134,6 +134,12 @@ class FreshnessDiagnosticsTests(unittest.TestCase):
         code, output = self.invoke(error=error)
         self.assertEqual(code, 1)
         self.assertIn('"reason": "monitor-unavailable"', output)
+        self.assertIn('"httpStatus": 429', output)
+
+    def test_monitor_timeout_has_a_static_diagnostic_without_retry(self):
+        code, output = self.invoke(error=TimeoutError("never-log-this"))
+        self.assertEqual(code, 1)
+        self.assertIn('"failure": "timeout"', output)
 
     def test_healthy_ingestion_does_not_fetch_monitor(self):
         code, output = self.invoke(

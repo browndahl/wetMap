@@ -14,13 +14,30 @@ const forecastApiVersion = "2";
 const precipitationApiVersion = "2";
 
 async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(url, {
-    signal,
-    headers: { Accept: "application/json" },
-  });
-  if (!response.ok)
-    throw new Error(`${response.status} ${response.statusText}`);
-  return response.json() as Promise<T>;
+  signal?.throwIfAborted();
+  const controller = new AbortController();
+  const cancel = () => controller.abort(signal?.reason);
+  signal?.addEventListener("abort", cancel, { once: true });
+  // A stalled connection/body must release TanStack Query's in-flight request
+  // so its existing bounded retry and refresh policy can run again. Forward
+  // cancellation without relying on AbortSignal.any (older installed PWAs).
+  const timer = setTimeout(
+    () =>
+      controller.abort(new DOMException("Request timed out", "TimeoutError")),
+    20_000,
+  );
+  try {
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok)
+      throw new Error(`${response.status} ${response.statusText}`);
+    return (await response.json()) as T;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", cancel);
+  }
 }
 
 async function mutateJson<T>(
@@ -41,7 +58,10 @@ async function mutateJson<T>(
 
 export const getRadarManifest = (signal?: AbortSignal) =>
   getJson<RadarManifest>(`${framesBase}/api/v1/radar/frames`, signal).catch(
-    () => getJson<RadarManifest>("/frames/frames.json", signal),
+    (error: unknown) => {
+      if (signal?.aborted) throw error;
+      return getJson<RadarManifest>("/frames/frames.json", signal);
+    },
   );
 
 export const getRadarNowcast = (signal?: AbortSignal) =>

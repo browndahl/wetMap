@@ -23,6 +23,7 @@ from .storage import (
     download_frames_r2,
     download_manifest_r2,
     download_verification_r2,
+    read_history_results,
     upload_nowcast_r2,
     upload_r2,
     write_json_atomic,
@@ -94,6 +95,16 @@ def run(output: Path, limit: int, upload: bool) -> None:
         # An empty/upstream-invalid feed is not a successful empty radar product.
         # Keep the existing local/remote manifest and immutable frames untouched.
         raise ValueError("Cannot replace radar manifest from an empty catalogue")
+    if existing:
+        newest_stored = max(
+            datetime.fromisoformat(frame["observedAt"].replace("Z", "+00:00"))
+            for frame in existing.values()
+        )
+        newest_source = max(
+            datetime.fromisoformat(item.observed_at.replace("Z", "+00:00")) for item in items
+        )
+        if newest_source < newest_stored:
+            raise ValueError("DMI catalogue regressed; preserving last-good observations")
     with tempfile.TemporaryDirectory(prefix="wetmap-") as temporary_directory:
         temporary = Path(temporary_directory)
         for item in reversed(items):
@@ -155,6 +166,7 @@ def run(output: Path, limit: int, upload: bool) -> None:
                 verification_results_added = False
                 verification_batch = None
                 gauge_result_added = False
+                verification_restored = False
                 with tempfile.TemporaryDirectory(prefix="wetmap-previous-nowcast-") as previous:
                     previous_directory = Path(previous)
                     if upload:
@@ -167,6 +179,8 @@ def run(output: Path, limit: int, upload: bool) -> None:
                             state_path = previous_directory / "verification-state.json"
                             if state_path.exists():
                                 previous_state = json.loads(state_path.read_text(encoding="utf-8"))
+                                if not isinstance(previous_state, dict):
+                                    raise ValueError("Invalid stored verification state")
                             history_path = previous_directory / "verification-history.json"
                             if not history_path.exists():
                                 history_path = previous_directory / "verification.json"
@@ -177,6 +191,12 @@ def run(output: Path, limit: int, upload: bool) -> None:
                                     history_path,
                                     [],
                                 )
+                            gauge_history_path = (
+                                previous_directory / "gauge-verification-history.json"
+                            )
+                            if gauge_history_path.exists():
+                                read_history_results(gauge_history_path)
+                                gauge_history = json.loads(gauge_history_path.read_text("utf-8"))
 
                             def retained_observations(directory, names):
                                 # Reuse newly processed and already downloaded map
@@ -206,22 +226,18 @@ def run(output: Path, limit: int, upload: bool) -> None:
                                     history_path,
                                     verifications,
                                 )
+                            verification_restored = True
                         except Exception:
                             # Verification is observability and must not block fresh radar.
+                            # An incomplete restore is never permission to replace
+                            # the remote ledgers, state, report or cube ring.
                             logging.exception("nowcast.verification.failed")
                         gauge_history_path = previous_directory / "gauge-verification-history.json"
-                        if gauge_history_path.exists():
-                            try:
-                                gauge_history = json.loads(
-                                    gauge_history_path.read_text(encoding="utf-8")
-                                )
-                            except json.JSONDecodeError:
-                                gauge_history = None
                         gauge_already_verified = any(
                             entry.get("radarObservedAt") == source_frames[-1].observedAt
                             for entry in (gauge_history or {}).get("results", [])
                         )
-                        if not gauge_already_verified:
+                        if verification_restored and not gauge_already_verified:
                             try:
                                 gauge_result = run_stage(
                                     "gauge-score",
@@ -280,7 +296,8 @@ def run(output: Path, limit: int, upload: bool) -> None:
                         previous_state, verification_forecast
                     )
                     upload_verification_assets = (
-                        is_new_forecast or verification_results_added or gauge_result_added
+                        verification_restored
+                        and (is_new_forecast or verification_results_added or gauge_result_added)
                     )
                     write_json_atomic(
                         nowcast_directory / "verification-state.json",
@@ -312,6 +329,7 @@ def run(output: Path, limit: int, upload: bool) -> None:
                         public_report,
                     )
         except Exception:
+            upload_verification_assets = False
             # A derived forecast must never prevent publication of fresh observations.
             logging.exception("nowcast.generation.failed")
     for downloaded_source in downloaded_source_paths:

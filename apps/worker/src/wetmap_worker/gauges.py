@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import math
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -11,6 +10,7 @@ import requests
 from PIL import Image
 
 from .nowcast import POINT_GRID_HEIGHT, POINT_GRID_WIDTH, _parse_time, _reflectivity_grid
+from .storage import read_history_results
 
 DMI_METOBS_URL = "https://opendataapi.dmi.dk/v2/metObs/collections/observation/items"
 GAUGE_PARAMETER = "precip_past10min"
@@ -395,12 +395,7 @@ def append_gauge_history(
     result: dict[str, Any],
     maximum_entries: int = 432,
 ) -> dict[str, Any]:
-    history: list[dict[str, Any]] = []
-    if history_path.exists():
-        try:
-            history = json.loads(history_path.read_text(encoding="utf-8")).get("results", [])
-        except (json.JSONDecodeError, AttributeError):
-            history = []
+    history = read_history_results(history_path)
     history = [
         entry for entry in history if entry.get("radarObservedAt") != result["radarObservedAt"]
     ]

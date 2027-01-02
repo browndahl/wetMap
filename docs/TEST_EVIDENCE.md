@@ -371,3 +371,50 @@ No new dependencies, weather requests, forecast engine or alert changes.
   the existing dock still overflows horizontally even with the planner hidden.
   This is not a full WCAG audit, physical iPhone test, screen-reader speech test
   or production deployment.
+
+## 2 January 2027 — health check, local sync regressions
+
+Full evidence and commands: [HEALTH_CHECK_2027-01-02.md](HEALTH_CHECK_2027-01-02.md).
+Tests run against the resulting preserved dirty working tree, not a release SHA.
+
+- Before fixes:13 initial sync cases failed; expanded18 now pass. Ten malformed
+  radar/gauge ledger cases reject instead of resetting. Seven full CLI/uploader
+  cases cover valid/transport/partial-transfer/malformed/scoring paths; one
+  catalogue regression preserves exact last-good manifest/image bytes.
+- Six browser API regressions initially fail and then pass: request/body deadline,
+  active/pre-aborted cancellation, fallback compatibility and resource cleanup.
+  Extended existing location-switch test catches stale hourly values. Language
+  metadata test reproduces the English/Danish mismatch and passes after fix.
+- Six DMI transport cases fail before/pass after: bad Retry-After, final sleep,
+  too-long provider wait and interrupted stream closure/partial-file cleanup.
+  Two diagnostic assertions fail before/pass after; handoff health policy unchanged.
+- Final:59 web,158 worker,59 script,149 edge,2 shared and53 planner tests pass
+  (499 total including 19 portable API tests); one unchanged opt-in CPU diagnostic not run. Web/edge/shared
+  lint/typecheck/build, worker Ruff and formatting of changed frontend files pass.
+  Entry gzip100150/110000 (+117), map292226/320000, worker147628/170000.
+- Read-only public probe all six PASS at11:20:09 UTC. Actual nine failure logs
+  distinguish source delay, empty quality, runner setup and R2 failure.
+- Local rendered1280/320 DA/EN, native keyboard focus/Enter, unavailable503 and
+  automatic recovery observed. Sampled opaque-panel contrast8.188:1, retry14.418:1,
+  focus9.638:1. Not a complete WCAG/physical-device/200%-zoom acceptance.
+
+No raw production logs/private snapshots added to Git, no real push registration,
+no production fault/load, no monitor report, no deploy. The initially absent .NET runtime was supplied through
+Microsoft's official installer into /tmp (SDK 10.0.405, telemetry disabled, no PATH
+change). Twelve baseline health assertions fail; all 19 API tests pass after the
+readiness fix, including 14 health cases. Test-runner local socket needed sandbox
+permission; no upstream requests in these tests. Docker daemon remains unavailable,
+so container acceptance is unverified. CPU/quota, full independent forecast scoring
+and post-release stability remain unresolved.
+
+## 2 January 2027 — merge/deploy preflight authorised
+
+Owner explicitly approved merge/deploy and production checks. Isolated candidate
+from main2d8b25b includes only H01–H08. Fresh locked dependencies/Node22 preflight
+passes490 tests:59 web/149 edge/149 worker/59 scripts/2 shared/53 planner/19 API.
+Nine tests of the unrelated unmerged probability-audit tool explain the difference
+from the dirty-checkout499; no committed tests were removed. All static checks,
+TypeScript builds and bundle budgets pass; CI/security/containers and deployment
+remain required. Six public dry-run checks pass12:03:17 UTC. No production fault
+injection, history rewrite, privacy/gate/service/cost or release-publisher change.
+See HEALTH_CHECK_2027-01-02.md for candidate boundary and initial limitations.

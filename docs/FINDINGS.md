@@ -32,3 +32,20 @@ because a later production probe is green.
 | --- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | M16 | P1 release integrity     | Release accepted branch-only CI, floating main, no Security gate/serialization. Separate historical GitHub notes-push 500 left v1.22.4 tag but Release post 404.                          | Trusted exact-push gate + explicit superseded-candidate no-publish; 11 old workflow assertions fail, 13 gate methods /54 script methods pass. ADR 0016. No claim to fix provider 500; old Release post restored 18/11, tag/Latest unchanged (ADR0017). |
 | M17 | P2 security / unresolved | Historical action runtime install reports 47 npm advisories (14 high, 1 critical); public action package uses dependency ranges. Exact tree/reachability not retained in the failure log. | Separate dependency audit needed; repository CI/Trivy green does not scan this runtime-installed tree. Do not infer exploitation or apply an unreviewed major upgrade.                                                                                 |
+
+## 2 January 2027 — health-check supplement
+
+See [HEALTH_CHECK_2027-01-02.md](HEALTH_CHECK_2027-01-02.md) for reproduction,
+source locations, actual failed runs, test commands and limits. H01–H08 are fixed
+locally only; they do not establish that production incidents are resolved.
+
+| ID | Severity / impact | Finding / cause | Verification / disposition |
+| --- | --- | --- | --- |
+| H01 | P1 correctness/stability | Restore failure and malformed existing history can reset published verification. Confirmed locally. | ADR0020;18 sync cases including actual uploader/in-memory storage; protected bytes preserved. Local fix. |
+| H02 | P1 correctness | Regressed source catalogue can replace newer observation manifest. Confirmed. | Exact manifest/image preservation; no network/write on regression. Local fix. |
+| H03 | P1 stability | Unbounded browser read/body can block refresh; cancellation can start fallback. Confirmed. | Six API tests,20s per-read deadline and cancellation cleanup. Local fix. |
+| H04 | P1 correctness | Prior city's hourly placeholder appears under new city heading. Confirmed. | Expanded existing location-switch test. Local fix. |
+| H05 | P2 stability/provider limits | Invalid/over-budget Retry-After, final-attempt sleep and response/partial-file leaks. Confirmed. | Six mocked transport cases. Local fix. |
+| H06 | P2 observability | monitor-unavailable lacks HTTP/transport classification. Confirmed in actual logs. | Static status/kind; original strict policy and privacy preserved. Local fix. Historical cause remains unknown. |
+| H07 | P2 accessibility | English UI retained Danish document language. Browser-confirmed. | Toggle test/browser DOM now en. Local fix. |
+| H08 | P2 correctness | Portable .NET readiness measures file mtime, not observation age. Reproduced; not production edge. | Temporary official SDK resolves runtime blocker; 12 baseline failures, all 19 API tests pass after local fix (14 health cases). Docker builds remain unverified. |

@@ -613,6 +613,8 @@ it("never shows the previous city's headline temperature while loading a new loc
   expect(
     screen.getByRole("status", { name: "Temperatur" }),
   ).not.toHaveTextContent("5°C");
+  fireEvent.click(screen.getByRole("button", { name: /Vis prognosedetaljer/ }));
+  expect(screen.queryByText("5°")).not.toBeInTheDocument();
   await act(async () => {
     finish({
       ...apiMocks.forecast,
@@ -1110,6 +1112,20 @@ it("minimizes the latest observation panel and remembers the preference", async 
   expect(
     await screen.findByRole("button", { name: "Vis seneste observation" }),
   ).toBeInTheDocument();
+});
+
+it("keeps the document language in sync with the selected locale", async () => {
+  document.documentElement.lang = "da";
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <App />
+    </QueryClientProvider>,
+  );
+  expect(document.documentElement.lang).toBe("da");
+  fireEvent.click(screen.getByRole("button", { name: "Skift sprog" }));
+  expect(document.documentElement.lang).toBe("en");
+  fireEvent.click(screen.getByRole("button", { name: "Change language" }));
+  expect(document.documentElement.lang).toBe("da");
 });
 
 it("searches for a place, moves the forecast location, and saves a favorite", async () => {
