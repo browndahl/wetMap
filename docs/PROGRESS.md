@@ -422,3 +422,42 @@ viewport, keyboard, mock failure and contrast checks and their limitations.
 No production mutation or deployment; backend, weather math, scheduled polling,
 subscriptions and data storage are unchanged. Manual retry can add a request to
 the selected existing query; it adds no background traffic or new service.
+
+### 2 January 2027 — application health check and sync safety
+
+Owner requested a health check and fixes. Preserved the initially dirty checkout;
+local HEAD32e50f8 differs from main2d8b25b (PRs67–69). No merge/push/deploy or
+production write. [Health report](HEALTH_CHECK_2027-01-02.md) separates nine actual
+failed-job logs, local reproductions, current live checks and unverified claims.
+
+Fixed unsafe verification publication after failed restore, silent malformed-ledger
+reset and regressed observation catalogue publication (ADR0020). Actual uploader
+plus in-memory R2 tests preserve protected bytes while weather publication proceeds.
+Also bounded browser read/body deadlines with cancellation, removed wrong-city
+hourly placeholders, corrected document language, bounded DMI rate-limit/stream
+cleanup and added static monitor-handoff HTTP/timeout diagnostics. Historical
+quality-empty/source-delay causes are not declared solved. No metrics/gates,
+retention, subscription data, services or paid plans changed.
+
+499 local tests pass: 59 web / 158 worker / 59 scripts / 149 edge / 2 shared /
+53 planner / 19 portable API.
+Existing opt-in CPU diagnostic remains skipped. TS checks/builds, Ruff and bundle
+budgets pass; MapLibre warning remains. Six public dry-run checks passed11:20 UTC.
+DA/EN main flow, 320px, keyboard, simulated weather 503/recovery and sampled rendered
+contrast checked locally. A temporary official .NET SDK resolved the missing-runtime
+blocker: 12 baseline failures reproduce readiness using file mtime; all 19 API tests
+now pass after validating actual UTC observation age. Docker, physical devices,
+actual free-plan usage, independent raw-data acceptance and post-release stability
+remain unverified. See report for boundaries.
+
+### 2 January 2027 — merge/deploy preflight authorised
+
+Owner explicitly approved merge/deploy and production checks. Isolated candidate
+from main2d8b25b includes only H01–H08. Fresh locked dependencies/Node22 preflight
+passes490 tests:59 web/149 edge/149 worker/59 scripts/2 shared/53 planner/19 API.
+Nine tests of the unrelated unmerged probability-audit tool explain the difference
+from the dirty-checkout499; no committed tests were removed. All static checks,
+TypeScript builds and bundle budgets pass; CI/security/containers and deployment
+remain required. Six public dry-run checks pass12:03:17 UTC. No production fault
+injection, history rewrite, privacy/gate/service/cost or release-publisher change.
+See HEALTH_CHECK_2027-01-02.md for candidate boundary and initial limitations.

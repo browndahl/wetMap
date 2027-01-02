@@ -17,6 +17,20 @@ def write_json_atomic(path: Path, data: dict[str, Any]) -> None:
     temporary.replace(path)
 
 
+def read_history_results(path: Path) -> list[dict[str, Any]]:
+    """Only a missing ledger is empty; a damaged ledger must not reset history."""
+    if not path.exists():
+        return []
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, UnicodeError):
+        raise ValueError("Invalid stored history") from None
+    results = document.get("results") if isinstance(document, dict) else None
+    if not isinstance(results, list) or not all(isinstance(entry, dict) for entry in results):
+        raise ValueError("Invalid stored history")
+    return results
+
+
 def _r2_client():
     import boto3
     from botocore.config import Config

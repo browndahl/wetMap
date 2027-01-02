@@ -113,6 +113,7 @@ def main() -> int:
         return 0
     if arguments.managed_status_url and status["code"] == "source-delayed":
         reason = "monitor-unavailable"
+        diagnostic = {}
         try:
             try:
                 response = urllib.request.urlopen(
@@ -128,11 +129,16 @@ def main() -> int:
                 reason = "monitor-too-large"
             else:
                 reason = source_delay_handoff_reason(status, json.loads(payload))
+        except urllib.error.HTTPError as error:
+            diagnostic = {"failure": "http", "httpStatus": error.code}
+            error.close()
+        except TimeoutError:
+            diagnostic = {"failure": "timeout"}
         except OSError:
-            pass
+            diagnostic = {"failure": "transport"}
         except ValueError:
             reason = "monitor-invalid-json"
-        print(json.dumps({"event": "radar.source-delay-handoff", "reason": reason}))
+        print(json.dumps({"event": "radar.source-delay-handoff", "reason": reason, **diagnostic}))
         if reason == "owned":
             print(
                 "::warning::Radar remains stale. The active operations incident owns repeated source-delay notifications; service status remains HTTP 503."

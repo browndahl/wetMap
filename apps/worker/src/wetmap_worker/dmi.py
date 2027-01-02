@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import logging
+import math
 import random
 import re
 import time
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -13,6 +15,19 @@ import requests
 from .model import RadarItem
 
 LOG = logging.getLogger(__name__)
+
+
+def _retry_after_seconds(value: str) -> float:
+    try:
+        seconds = float(value)
+    except ValueError:
+        try:
+            until = parsedate_to_datetime(value)
+            seconds = (until - datetime.now(timezone.utc)).total_seconds()
+            return max(0, seconds)
+        except (TypeError, ValueError, OverflowError):
+            return 2
+    return seconds if math.isfinite(seconds) and seconds >= 0 else 2
 
 
 class DmiClient:
@@ -27,29 +42,42 @@ class DmiClient:
     def _get(self, url: str, *, stream: bool = False) -> requests.Response:
         last_error: Exception | None = None
         for attempt in range(4):
+            response = None
             try:
                 response = self.session.get(url, timeout=self.timeout, stream=stream)
                 if response.status_code == 429:
-                    retry_after = min(float(response.headers.get("Retry-After", "2")), 30)
-                    time.sleep(retry_after)
+                    retry_after = _retry_after_seconds(response.headers.get("Retry-After", "2"))
+                    response.close()
+                    last_error = requests.HTTPError("DMI rate limited")
+                    # Do not retry before the provider's requested time or spend
+                    # the live ingestion budget waiting beyond this retry cap.
+                    if attempt == 3 or retry_after > 30:
+                        break
+                    time.sleep(min(retry_after + random.uniform(0, 0.5), 30))
                     continue
                 response.raise_for_status()
                 return response
             except (requests.Timeout, requests.ConnectionError, requests.HTTPError) as error:
+                if response is not None:
+                    response.close()
                 last_error = error
                 if attempt == 3:
                     break
                 delay = min(2**attempt + random.uniform(0, 0.5), 8)
                 LOG.warning("DMI request failed; retrying", extra={"attempt": attempt + 1, "delay": delay})
                 time.sleep(delay)
-        raise RuntimeError(f"DMI request failed after four attempts: {url}") from last_error
+        raise RuntimeError("DMI request failed within the bounded retry budget") from last_error
 
     def newest_composites(self, limit: int = 13) -> list[RadarItem]:
         url = (
             f"{self.base_url}/v1/radardata/collections/composite/items"
             f"?limit={max(1, min(limit, 24))}&sortorder=datetime,DESC"
         )
-        document = self._get(url).json()
+        response = self._get(url)
+        try:
+            document = response.json()
+        finally:
+            response.close()
         features = document.get("features") if isinstance(document, dict) else None
         if not isinstance(features, list) or not features:
             raise ValueError("DMI catalogue contains no usable observations")
@@ -95,10 +123,14 @@ class DmiClient:
         response = self._get(item.download_url, stream=True)
         digest = hashlib.sha256()
         temporary = target.with_suffix(".part")
-        with temporary.open("wb") as output:
-            for block in response.iter_content(1024 * 128):
-                if block:
-                    digest.update(block)
-                    output.write(block)
-        temporary.replace(target)
+        try:
+            with temporary.open("wb") as output:
+                for block in response.iter_content(1024 * 128):
+                    if block:
+                        digest.update(block)
+                        output.write(block)
+            temporary.replace(target)
+        finally:
+            response.close()
+            temporary.unlink(missing_ok=True)
         return digest.hexdigest()

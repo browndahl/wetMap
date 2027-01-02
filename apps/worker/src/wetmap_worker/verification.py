@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image
 
 from .comparison import COMPARISON_VERSION, compare_shared_coverage, shared_coverage_summary
+from .storage import read_history_results
 
 from .nowcast import (
     ALERT_MINIMUM_CSI,
@@ -925,12 +926,7 @@ def append_verification_history(
     result: dict[str, Any] | list[dict[str, Any]],
     maximum_entries: int = 5200,
 ) -> dict[str, Any]:
-    history: list[dict[str, Any]] = []
-    if history_path.exists():
-        try:
-            history = json.loads(history_path.read_text(encoding="utf-8")).get("results", [])
-        except (json.JSONDecodeError, AttributeError):
-            history = []
+    history = read_history_results(history_path)
     incoming = result if isinstance(result, list) else [result]
     # Never replace an already recorded score during a retry/backfill. A distinct
     # algorithm/valid time/lead is a distinct pair, not a reason to relabel history.
